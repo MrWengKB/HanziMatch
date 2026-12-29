@@ -52,7 +52,7 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleGithubRelease
           mkdir -p ../dist
-          cp app/build/outputs/apk/github/release/app-github-release.apk ../dist/HanziMatch-v${{ steps.ver.outputs.name }}.apk
+          cp app/build/outputs/apk/github/release/app-github-release.apk ../dist/HanziMatch_latest.apk
           ls -la ../dist
 
       - name: Publish GitHub release (APK)
@@ -63,10 +63,15 @@ jobs:
           TAG="v${{ steps.ver.outputs.name }}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-              gh release upload "$TAG" dist/*.apk --clobber
+              gh release upload "$TAG" dist/HanziMatch_latest.apk --clobber
             else
               echo "Release $TAG already exists; bump android/version.properties to publish a new one."
             fi
           else
-            gh release create "$TAG" dist/*.apk --title "拼音配对 $TAG" --notes "安卓版 $TAG：APK 可直接安装（带检查更新）。"
+            gh release create "$TAG" dist/HanziMatch_latest.apk --title "拼音配对 $TAG" --notes "安卓版 $TAG：APK 可直接安装（带检查更新）。" --latest
           fi
+          for old_tag in $(gh release list --limit 50 --json tagName --jq '.[].tagName'); do
+            if [ "$old_tag" != "$TAG" ]; then
+              gh release delete "$old_tag" --cleanup-tag -y || true
+            fi
+          done
