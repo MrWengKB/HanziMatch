@@ -1,4 +1,4 @@
-name: Android build (APK + AAB)
+name: Android build (APK)
 
 on:
   push:
@@ -33,7 +33,7 @@ jobs:
         run: |
           echo "::warning::Signing secrets are not set. Building a debug APK only; no release is published."
           chmod +x gradlew
-          ./gradlew --no-daemon assembleGithubDebug bundlePlayDebug
+          ./gradlew --no-daemon assembleGithubDebug
 
       - name: Decode keystore
         if: env.HAS_SIGNING == 'true'
@@ -41,7 +41,7 @@ jobs:
           echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
-      - name: Build signed APK and AAB
+      - name: Build signed APK
         if: env.HAS_SIGNING == 'true'
         working-directory: android
         env:
@@ -50,13 +50,12 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleGithubRelease bundlePlayRelease
+          ./gradlew --no-daemon assembleGithubRelease
           mkdir -p ../dist
           cp app/build/outputs/apk/github/release/app-github-release.apk ../dist/HanziMatch-v${{ steps.ver.outputs.name }}.apk
-          cp app/build/outputs/bundle/playRelease/app-play-release.aab ../dist/HanziMatch-v${{ steps.ver.outputs.name }}.aab
           ls -la ../dist
 
-      - name: Publish GitHub release (APK and AAB as separate files)
+      - name: Publish GitHub release (APK)
         if: env.HAS_SIGNING == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -64,10 +63,10 @@ jobs:
           TAG="v${{ steps.ver.outputs.name }}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-              gh release upload "$TAG" dist/*.apk dist/*.aab --clobber
+              gh release upload "$TAG" dist/*.apk --clobber
             else
               echo "Release $TAG already exists; bump android/version.properties to publish a new one."
             fi
           else
-            gh release create "$TAG" dist/*.apk dist/*.aab --title "拼音配对 $TAG" --notes "安卓版 $TAG：APK 可直接安装（带检查更新）；AAB 用于上传 Google Play（按 Play 政策不含自动更新）。"
+            gh release create "$TAG" dist/*.apk --title "拼音配对 $TAG" --notes "安卓版 $TAG：APK 可直接安装（带检查更新）。"
           fi
